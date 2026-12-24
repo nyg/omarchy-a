@@ -21,15 +21,16 @@ def detection():
     block = text[text.index(START):text.index(END)]
     assert PROBE in block and 'tick < 100' in block and '[[ -r /dev/dri/${gpu##*/} && -w /dev/dri/${gpu##*/} && -r $display && -w $display ]]' in block
     return block.replace('/sys/', '"$FAKE"/sys/').replace(PROBE, '"$FAKE"/gpu-probe').replace(
-        '-e $gpu_icd', '-n ${ICD:-}').replace('tick < 100', 'tick < ${TICKS:-100}').replace(
+        '-e $gpu_icd', '$gpu_icd == ${ICD:-}').replace('tick < 100', 'tick < ${TICKS:-100}').replace(
         # udev's access to the device files: there unless a test names it late ($NODES_LATE ticks)
         '[[ -r /dev/dri/${gpu##*/} && -w /dev/dri/${gpu##*/} && -r $display && -w $display ]]', '{ (( dri_tick >= ${NODES_LATE:-0} )) && : > "$FAKE/dev-dri"; }')
 
 
 class Session(unittest.TestCase):
     def run_session(self, devices, icd=True, probe=PASS, ticks=None, nodes_late=None, **overrides):
-        """devices: {sysfs class path: (device path, driver name[, devicetree compatible])}; probe: the probe's
-        shell text, None for no probe; nodes_late: 0.1 s ticks before udev's device files appear."""
+        """devices: {sysfs class path: (device path, driver name[, devicetree compatible])}; icd: whether the image has
+        the GPU's Mesa driver, or a pattern of the driver files it has; probe: the probe's shell text, None for no
+        probe; nodes_late: 0.1 s ticks before udev's device files appear."""
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             for name, (device, driver, *compatible) in devices.items():
@@ -52,7 +53,7 @@ class Session(unittest.TestCase):
                       'export WLR_RENDERER=pixman LIBGL_ALWAYS_SOFTWARE=1\n' + detection() +
                       '\nenv | grep -E "^(WLR_|MESA_|PVR_|LIBGL_|LIBVA_|MOZ_|GSK_|GST_|QSG_RHI_|OMARCHY_HW_)" | sort')
             env = {'PATH': os.environ['PATH'], 'FAKE': str(root), 'XDG_RUNTIME_DIR': str(root),
-                   **({'ICD': '1'} if icd else {}), **({'TICKS': str(ticks)} if ticks else {}),
+                   **({'ICD': '*' if icd is True else icd} if icd else {}), **({'TICKS': str(ticks)} if ticks else {}),
                    **({'NODES_LATE': str(nodes_late)} if nodes_late else {}), **overrides}
             result = subprocess.run(['bash', '-c', script], env=env, text=True, capture_output=True, check=True,
                                     timeout=30)
@@ -243,6 +244,19 @@ class Session(unittest.TestCase):
         self.assertEqual(self.run_session(self.LIMA, icd=False), self.SOFTWARE)
         self.assertIn('software desktop: this image has no OpenGL ES driver', self.journal)
 
+    # The Galaxy Tab A 7.0 (SM-T280, SC7730): Mesa has no file named after its display driver.
+    LIMA_SPRD = {'drm/renderD128': ('soc/gpu', 'lima'), 'drm/card1': ('soc/gpu', 'lima'),
+                 'drm/card2': ('soc/dispc', 'sprd-dispc'), 'drm/card2-DSI-1': ('soc/dispc/drm/card2', 'none')}
+
+    def test_mali_needs_no_mesa_file_named_after_the_display(self):
+        for devices, card in ((self.LIMA_SPRD, '/dev/dri/card2'), (self.LIMA, '/dev/dri/card0')):
+            env = self.run_session(devices, icd='/usr/lib/dri/lima_dri.so')
+            self.assertEqual(self.probe_args.split(), [card, card])
+            self.assertEqual((env['WLR_RENDERER'], env['WLR_DRM_DEVICES']), ('gles2', card))
+            self.assertNotIn('WLR_RENDER_DRM_DEVICE', env)
+            # The display's file without lima draws nothing.
+            self.assertEqual(self.run_session(devices, icd='/usr/lib/dri/mediatek_dri.so'), self.SOFTWARE)
+
     def test_gtk_draws_with_vulkan_on_the_gpu_desktop(self):
         # A driver that offers LINEAR dma-bufs only would get GTK's GL renderer, which drew WebKit pages blank
         # on the A7: the GPU desktop names GTK's Vulkan renderer, and the software desktop leaves GTK's choice.
@@ -270,7 +284,7 @@ class Session(unittest.TestCase):
                       'export WLR_RENDERER=pixman LIBGL_ALWAYS_SOFTWARE=1\n' + detection() +
                       '\nenv | grep -E "^(WLR_|MESA_|PVR_|LIBGL_)" | sort')
             env = {'PATH': os.environ['PATH'], 'FAKE': str(root), 'XDG_RUNTIME_DIR': str(root),
-                   'XDG_CACHE_HOME': str(cache_dir), 'ICD': '1'}
+                   'XDG_CACHE_HOME': str(cache_dir), 'ICD': '*'}
             subprocess.run(['bash', '-c', script], env=env, text=True, capture_output=True, check=True, timeout=30)
             self.assertEqual(len((root / 'probe-runs').read_text().splitlines()), 1)
             # Second boot with same drivers hits cache without re-running gpu-probe

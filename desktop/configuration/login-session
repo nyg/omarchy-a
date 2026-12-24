@@ -101,14 +101,13 @@ if [[ -n $gpu ]]; then
     # Lima only renders. Mesa pairs it with the display through kmsro, which
     # puts the buffers the display scans out in the display's own memory
     # (dumb buffers) and draws into them with the Mali: Labwc renders on the
-    # display's card, where Mesa loads kmsro under the display driver's DRM
-    # name (mediatek_dri.so for mediatek-drm). wlroots takes no card in
-    # WLR_RENDER_DRM_DEVICE (render nodes only), and without it renders on
-    # the card it displays on.
+    # display's card. Mesa does this for any display driver, also one it has
+    # no *_dri.so file for (the SC7730's sprd-dispc): lima's own file stands
+    # for the ICD. wlroots takes no card in WLR_RENDER_DRM_DEVICE (render
+    # nodes only), and without it renders on the card it displays on.
     gpu_render=$display
     gpu_desktop=(WLR_RENDERER=gles2)
-    gpu_icd=/usr/lib/dri/${display_driver}_dri.so
-    [[ -e $gpu_icd ]] || gpu_icd=/usr/lib/dri/${display_driver%-drm}_dri.so
+    gpu_icd=/usr/lib/dri/lima_dri.so
   elif [[ -n $gpu_gles ]]; then
     # Mesa's freedreno (OpenGL ES 2 on the Adreno 3xx, no Vulkan in this image)
     # on msm's render node.

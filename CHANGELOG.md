@@ -18,6 +18,10 @@ release is checked here and released on by hand.
   in software before. Boards with a Mali-400/450 (the Fire TV Stick) take
   the same path once their GPU passes the start-up check; that is untested.
 
+- Boards with a Mali-400/450 draw the desktop on the GPU with any display
+  driver. Before, those whose display driver Mesa has no file for (the
+  Galaxy Tab A 7.0, SM-T280) kept drawing in software.
+
 - A device with no button that could wake it (the Fire TV Stick) no longer
   goes to sleep: its screen goes dark and locks, and it stays reachable.
   Before, it slept after a while and nothing brought it back.
