@@ -24,6 +24,11 @@ class PackageStagingTests(unittest.TestCase):
         self.assertTrue((target / 'usr/share/feedbackd/themes/apple,t8020.json').is_file())
         self.assertTrue((target / 'usr/lib/udev/rules.d/71-xr-haptics.rules').is_file())
 
+    def test_bluetooth_headset_buttons_reach_the_player(self):
+        # The unit is bluez-utils', beside the package's own in the same directory.
+        link = tree() / 'usr/lib/systemd/user/default.target.wants/mpris-proxy.service'
+        self.assertEqual(os.readlink(link), '../mpris-proxy.service')
+
     def test_modes_whatever_the_umask(self):
         target = tree()
         skel = target / 'etc/skel'

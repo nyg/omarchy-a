@@ -14,6 +14,9 @@ release is checked here and released on by hand.
 
 ## Unreleased
 
+- The buttons on Bluetooth headphones (play/pause, next, previous) control
+  what is playing, in Firefox for example. Before, they did nothing.
+
 - The desktop draws on the GPU on the Galaxy S5 (Adreno 330), where it drew
   in software before. Boards with a Mali-400/450 (the Fire TV Stick) take
   the same path once their GPU passes the start-up check; that is untested.

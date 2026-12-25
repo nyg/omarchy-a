@@ -121,6 +121,22 @@ class MiseAgentPaths(unittest.TestCase):
             self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
 
 
+@unittest.skipUnless(shutil.which('bash'), 'bash is required')
+class BluetoothHeadsetButtons(unittest.TestCase):
+    def test_the_migration_starts_the_service_and_a_masked_one_does_not_stop_the_update(self):
+        for status in (0, 1):
+            with self.subTest(status=status), tempfile.TemporaryDirectory() as temporary:
+                root = Path(temporary)
+                stubs, log = root / 'bin', root / 'systemctl.log'
+                stubs.mkdir()
+                (stubs / 'systemctl').write_text(f'#!/bin/sh\necho "$*" >>"{log}"\nexit {status}\n')
+                (stubs / 'systemctl').chmod(0o755)
+                result = run(['bash', '-euo', 'pipefail', str(MIGRATIONS / '1798161981.sh')], root, root,
+                             PATH=f'{stubs}:{os.environ["PATH"]}')
+                self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
+                self.assertEqual(log.read_text().splitlines(), ['--user start mpris-proxy.service'])
+
+
 @unittest.skipUnless(shutil.which('bash') and shutil.which('pgrep'), 'bash and pgrep are required')
 class MoveToThePackage(unittest.TestCase):
     """1794908306.sh on a home the image made before the package."""

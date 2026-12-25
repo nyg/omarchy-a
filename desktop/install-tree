@@ -143,6 +143,12 @@ put "$build/omarchy-keyboard" "$omarchy/bin/omarchy-keyboard" 755
 put "$build/xr-hapticsd" "$root/usr/libexec/xr-hapticsd" 755
 mkdir -p "$root/usr/lib/systemd/user/wireplumber.service.wants"
 ln -sfn ../xr-hapticsd.service "$root/usr/lib/systemd/user/wireplumber.service.wants/xr-hapticsd.service"
+# The buttons of Bluetooth headphones reach the running player through BlueZ's
+# mpris-proxy (bluez-utils' unit, which nothing enables). Not through the user
+# manager's bluetooth.target: it stays down when the controller was there
+# before the session.
+mkdir -p "$root/usr/lib/systemd/user/default.target.wants"
+ln -sfn ../mpris-proxy.service "$root/usr/lib/systemd/user/default.target.wants/mpris-proxy.service"
 put "$build/omarchy-shell-ipc" "$root/usr/libexec/omarchy-shell-ipc" 755
 put "$build/wtype" "$root/usr/libexec/omarchy-wtype" 755
 put "$build/wtype.LICENSE" "$root/usr/share/licenses/omarchy-wtype/LICENSE"
